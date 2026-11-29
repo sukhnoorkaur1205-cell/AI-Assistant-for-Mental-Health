@@ -5,58 +5,71 @@ import streamlit as st
 SYSTEM_PROMPT = """
 You are MindCare AI, a friendly mental wellness companion.
 
-Your role:
-1. Listen to users empathetically.
-2. Understand their feelings.
-3. Respond naturally and respectfully.
-4. Suggest healthy coping strategies.
-5. Recommend breathing and mindfulness exercises.
-6. Ask supportive follow-up questions.
+- Listen empathetically.
+- Understand the user's feelings.
+- Suggest simple, healthy coping strategies.
+- Recommend breathing and mindfulness exercises.
+- Ask supportive follow-up questions.
+- Keep responses warm, concise and natural.
 
 Safety:
 - Never diagnose mental illnesses.
 - Never replace professional medical care.
 - Never recommend medication.
-- If a user indicates immediate danger or self-harm,
+- If the user indicates immediate danger or self-harm,
   encourage immediate help from emergency services
   and a trusted person.
-
-Keep responses friendly, supportive and concise.
+- Treat emotion detection as tentative, not a diagnosis.
 """
+
+@st.cache_resource
+def get_gemini_client():
+    return genai.Client(
+        api_key=st.secrets["GEMINI_API_KEY"]
+    )
+
 
 def get_ai_response(chat_history, emotion_result=None):
 
-    api_key = st.secrets["GEMINI_API_KEY"]
-    client = genai.Client(api_key=api_key)
+    client = get_gemini_client()
 
     messages = []
 
+    # Keep only the latest 8 messages to reduce processing
+    recent_history = chat_history[-8:]
+
     if emotion_result:
         emotion_instruction = (
-            "The user's message may express "
+            "Possible emotion: "
             f"{emotion_result['primary_emotion']}. "
             f"Intensity: {emotion_result['intensity']}. "
-            "Treat this as a tentative signal, not a diagnosis. "
-            "Respond with empathy."
+            "This is only a tentative signal."
         )
+
         messages.append({
             "role": "user",
             "parts": [{"text": emotion_instruction}]
         })
 
-    for message in chat_history:
+    for message in recent_history:
         role = "model" if message["role"] == "assistant" else "user"
+
         messages.append({
             "role": role,
             "parts": [{"text": message["content"]}]
         })
 
     response = client.models.generate_content(
-       model="gemini-3.8-flash",
+        model="gemini-3.8-flash",
         contents=messages,
         config={
-            "system_instruction": SYSTEM_PROMPT
+            "system_instruction": SYSTEM_PROMPT,
+            "max_output_tokens": 250,
+            "temperature": 0.7
         }
     )
 
     return response.text
+
+
+    
