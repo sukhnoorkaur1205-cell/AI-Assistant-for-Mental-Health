@@ -1,14 +1,11 @@
 
+
 import streamlit as st
 import pandas as pd
 import datetime
 import plotly.express as px
 import streamlit.components.v1 as components
-
-from streamlit_mic_recorder import mic_recorder
-
-from backend.voice_input import convert_voice_to_text
-from backend.voice_output import generate_speech
+import urllib.parse
 
 from backend.auth import (
     register_user,
@@ -18,8 +15,17 @@ from backend.auth import (
 )
 
 from backend.ml_assessment import assess_mental_wellness
-from backend.ai_chat import get_ai_response
 
+
+# -----------------------------------------
+# PAGE CONFIGURATION
+# -----------------------------------------
+
+st.set_page_config(
+    page_title="MindCare AI",
+    page_icon="🧠",
+    layout="wide"
+)
 
 
 # -----------------------------------------
@@ -90,13 +96,22 @@ def get_self_care_recommendations(mood, stress, anxiety, depression):
 
 
 # -----------------------------------------
-# PAGE CONFIGURATION
+# PWA SERVICE WORKER
 # -----------------------------------------
 
-st.set_page_config(
-    page_title="MindCare AI",
-    page_icon="🧠",
-    layout="wide"
+components.html(
+    """
+    <script>
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register(
+            "/app/static/service-worker.js"
+        ).catch(function(error) {
+            console.log("Service Worker error:", error);
+        });
+    }
+    </script>
+    """,
+    height=0
 )
 
 
@@ -215,19 +230,12 @@ st.write(
 # SIDEBAR NAVIGATION
 # -----------------------------------------
 
-st.sidebar.markdown(
-    "<h2 style='text-align:center;color:#704B3A;'>🤎 MindCare AI</h2>",
-    unsafe_allow_html=True
-)
-
-st.sidebar.markdown("---")
-
 menu = st.sidebar.radio(
     "NAVIGATION",
     [
         "🏠 Home",
-        "🤎 AI Chat Companion",
         "🌸 Mood Tracker",
+        "🎵 MoodMelody AI",
         "🧠 Mental Health Assessment",
         "🌿 Self Care",
         "📊 Analytics",
@@ -238,9 +246,8 @@ menu = st.sidebar.radio(
 menu = menu.split(" ", 1)[1]
 
 
-
 # -----------------------------------------
-# HOME PAGE - IMPROVED DASHBOARD
+# HOME PAGE
 # -----------------------------------------
 
 if menu == "Home":
@@ -270,26 +277,31 @@ if menu == "Home":
 
     st.write("Explore the different features of MindCare AI.")
 
-    # FEATURE CARDS
-
     features = [
-        ("🤎 AI Chat Companion",
-         "Share your thoughts and talk with your AI companion."),
-
-        ("🌸 Mood Tracker",
-         "Record your daily emotions and understand your moods."),
-
-        ("🧠 Mental Health Assessment",
-         "Check your stress, anxiety and low mood levels."),
-
-        ("🌿 Self Care",
-         "Explore breathing, meditation and positive affirmations."),
-
-        ("📊 Analytics",
-         "View your wellness history and progress."),
-
-        ("👤 My Profile",
-         "View your personal account information.")
+        (
+            "🌸 Mood Tracker",
+            "Record your daily emotions and understand your moods."
+        ),
+        (
+            "🎵 MoodMelody AI",
+            "Discover music according to your mood."
+        ),
+        (
+            "🧠 Mental Health Assessment",
+            "Check your stress, anxiety and low mood levels."
+        ),
+        (
+            "🌿 Self Care",
+            "Explore breathing, meditation and positive affirmations."
+        ),
+        (
+            "📊 Analytics",
+            "View your wellness history and progress."
+        ),
+        (
+            "👤 My Profile",
+            "View your personal account information."
+        )
     ]
 
     for i in range(0, len(features), 3):
@@ -356,7 +368,7 @@ if menu == "Home":
 
     st.image(
         current_slide["image"],
-       width="stretch"
+        width="stretch"
     )
 
     st.subheader(current_slide["title"])
@@ -447,250 +459,204 @@ if menu == "Home":
         "a replacement for professional mental health care."
     )
 
+
 # -----------------------------------------
-# AI CHAT COMPANION
+# MOODMELODY AI - MUSIC RECOMMENDATIONS
 # -----------------------------------------
 
-elif menu == "AI Chat Companion":
+elif menu == "MoodMelody AI":
 
-    st.header("🤎 MindCare AI Companion")
+    st.header("🎵 MoodMelody AI")
 
     st.write(
-        "A safe space to talk, share and understand your feelings."
+        "Let music match your mood. Discover songs "
+        "that connect with how you feel. 🤎"
     )
 
-    st.subheader("🌸 What would you like to talk about?")
+    st.divider()
 
-    col1, col2 = st.columns(2)
+    mood = st.selectbox(
+        "🌸 How are you feeling today?",
+        [
+            "Happy",
+            "Sad",
+            "Stressed",
+            "Romantic",
+            "Motivated",
+            "Calm"
+        ],
+        key="music_mood"
+    )
 
-    with col1:
+    language = st.selectbox(
+        "🎧 Choose your music language",
+        ["Punjabi", "Hindi", "English"],
+        key="music_language"
+    )
 
-        if st.button("😟 Stress & Pressure"):
-            st.session_state.chat_topic = (
-                "I am feeling stressed and pressured. Can you help me?"
-            )
+    songs = {
+        "Happy": {
+            "Punjabi": [
+                ("Born To Shine", "Diljit Dosanjh"),
+                ("Lover", "Diljit Dosanjh"),
+                ("Proper Patola", "Diljit Dosanjh")
+            ],
+            "Hindi": [
+                ("Ilahi", "Arijit Singh"),
+                ("Gallan Goodiyaan", "Yashita Sharma and others"),
+                ("Badtameez Dil", "Benny Dayal")
+            ],
+            "English": [
+                ("Happy", "Pharrell Williams"),
+                ("Can't Stop the Feeling!", "Justin Timberlake"),
+                ("On Top of the World", "Imagine Dragons")
+            ]
+        },
 
-        if st.button("💗 Relationships"):
-            st.session_state.chat_topic = (
-                "I want to talk about my relationships and feelings."
-            )
+        "Sad": {
+            "Punjabi": [
+                ("Qismat", "Ammy Virk"),
+                ("Mann Bharrya", "B Praak"),
+                ("Soch", "Hardy Sandhu")
+            ],
+            "Hindi": [
+                ("Channa Mereya", "Arijit Singh"),
+                ("Agar Tum Saath Ho", "Alka Yagnik and Arijit Singh"),
+                ("Phir Le Aya Dil", "Arijit Singh")
+            ],
+            "English": [
+                ("Someone Like You", "Adele"),
+                ("Let Her Go", "Passenger"),
+                ("Fix You", "Coldplay")
+            ]
+        },
 
-    with col2:
+        "Stressed": {
+            "Punjabi": [
+                ("Khaab", "Akhil"),
+                ("With You", "AP Dhillon"),
+                ("Excuses", "AP Dhillon")
+            ],
+            "Hindi": [
+                ("Safarnama", "Lucky Ali"),
+                ("Kun Faya Kun", "A.R. Rahman, Javed Ali and Mohit Chauhan"),
+                ("Iktara", "Kavita Seth")
+            ],
+            "English": [
+                ("Weightless", "Marconi Union"),
+                ("Ocean Eyes", "Billie Eilish"),
+                ("A Sky Full of Stars", "Coldplay")
+            ]
+        },
 
-        if st.button("🌿 Anxiety"):
-            st.session_state.chat_topic = (
-                "I am feeling anxious. Please help me relax."
-            )
+        "Romantic": {
+            "Punjabi": [
+                ("Kina Chir", "The PropheC"),
+                ("Khaab", "Akhil"),
+                ("Sakhiyaan", "Maninder Buttar")
+            ],
+            "Hindi": [
+                ("Tum Se Hi", "Mohit Chauhan"),
+                ("Kesariya", "Arijit Singh"),
+                ("Raataan Lambiyan", "Jubin Nautiyal and Asees Kaur")
+            ],
+            "English": [
+                ("Perfect", "Ed Sheeran"),
+                ("All of Me", "John Legend"),
+                ("Until I Found You", "Stephen Sanchez")
+            ]
+        },
 
-        if st.button("✨ Motivation"):
-            st.session_state.chat_topic = (
-                "I need some motivation and positive encouragement."
-            )
+        "Motivated": {
+            "Punjabi": [
+                ("Born To Shine", "Diljit Dosanjh"),
+                ("So High", "Sidhu Moose Wala"),
+                ("295", "Sidhu Moose Wala")
+            ],
+            "Hindi": [
+                ("Zinda", "Siddharth Mahadevan"),
+                ("Kar Har Maidaan Fateh", "Sukhwinder Singh and Shreya Ghoshal"),
+                ("Lakshya", "Shankar Mahadevan")
+            ],
+            "English": [
+                ("Believer", "Imagine Dragons"),
+                ("Hall of Fame", "The Script"),
+                ("Stronger", "Kanye West")
+            ]
+        },
 
-    if "chat_topic" in st.session_state:
-        st.info(
-            "Selected topic: " + st.session_state.chat_topic
+        "Calm": {
+            "Punjabi": [
+                ("Ranjha", "The PropheC"),
+                ("Moonlight", "Harnoor"),
+                ("Afsos", "Anuv Jain")
+            ],
+            "Hindi": [
+                ("Kho Gaye Hum Kahan", "Jasleen Royal and Prateek Kuhad"),
+                ("Sham", "Amit Trivedi"),
+                ("Phir Se Ud Chala", "Mohit Chauhan")
+            ],
+            "English": [
+                ("Until I Found You", "Stephen Sanchez"),
+                ("Yellow", "Coldplay"),
+                ("Photograph", "Ed Sheeran")
+            ]
+        }
+    }
+
+    if st.button("🎶 Recommend Songs For Me"):
+
+        recommendations = songs[mood][language]
+
+        st.session_state.music_recommendations = recommendations
+
+        st.session_state.music_selection = {
+            "mood": mood,
+            "language": language
+        }
+
+    if "music_recommendations" in st.session_state:
+
+        st.divider()
+
+        st.subheader("🎧 Your Personal Music Playlist")
+
+        st.write(
+            f"Mood: **{st.session_state.music_selection['mood']}**"
         )
 
-    if "ai_messages" not in st.session_state:
-        st.session_state.ai_messages = []
-
-    if st.button("Clear Conversation"):
-        st.session_state.ai_messages = []
-        st.rerun()
-
-    # Display previous messages
-    for message in st.session_state.ai_messages:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-
-    # -------------------------------------
-    # VOICE INPUT
-    # -------------------------------------
-
-    audio = mic_recorder(
-        start_prompt="🎙️ Start Speaking",
-        stop_prompt="⏹️ Stop Recording",
-        key="mindcare_mic"
-    )
-
-    if audio:
-
-        st.audio(
-            audio["bytes"],
-            format="audio/wav"
+        st.write(
+            f"Language: **{st.session_state.music_selection['language']}**"
         )
 
-        with st.spinner("Converting your voice into text..."):
+        for index, (song, singer) in enumerate(
+            st.session_state.music_recommendations, start=1
+        ):
 
-            try:
+            with st.container(border=True):
 
-                voice_text = convert_voice_to_text(
-                    audio["bytes"]
+                st.markdown(f"### 🎵 {index}. {song}")
+
+                st.write(f"🎤 Singer: {singer}")
+
+                search_query = urllib.parse.quote(
+                    song + " " + singer
                 )
 
-                if voice_text:
-
-                    st.success(
-                        "Voice converted successfully!"
-                    )
-
-                    st.write("You said:", voice_text)
-
-                    st.session_state.ai_messages.append({
-                        "role": "user",
-                        "content": voice_text
-                    })
-
-                    with st.chat_message("user"):
-                        st.write(voice_text)
-
-                    with st.chat_message("assistant"):
-
-                        with st.spinner(
-                            "MindCare AI is thinking..."
-                        ):
-
-                            # Generate AI response
-                            response = get_ai_response(
-                                st.session_state.ai_messages
-                            )
-
-                            st.markdown(response)
-
-                            # Voice output
-                            try:
-
-                                speech_audio = generate_speech(
-                                    response
-                                )
-
-                                st.audio(
-                                    speech_audio,
-                                    format="audio/wav"
-                                )
-
-                            except Exception as e:
-
-                                st.warning(
-                                    f"Voice output unavailable: {e}"
-                                )
-
-                            # Save assistant response
-                            st.session_state.ai_messages.append({
-                                "role": "assistant",
-                                "content": response
-                            })
-
-                else:
-
-                    st.warning(
-                        "I couldn't understand the audio. Please try again."
-                    )
-
-            except Exception as e:
-
-                st.error(
-                    f"Voice recognition error: {e}"
+                youtube_link = (
+                    "https://www.youtube.com/results?search_query="
+                    + search_query
                 )
 
-    # -------------------------------------
-    # START CONVERSATION TOPIC
-    # -------------------------------------
-
-    if "chat_topic" in st.session_state:
-
-        if st.button("💬 Start Conversation"):
-
-            topic_message = st.session_state.chat_topic
-
-            st.session_state.ai_messages.append({
-                "role": "user",
-                "content": topic_message
-            })
-
-            try:
-
-                with st.spinner("MindCare AI is thinking..."):
-
-                    response = get_ai_response(
-                        st.session_state.ai_messages
-                    )
-
-                    st.session_state.ai_messages.append({
-                        "role": "assistant",
-                        "content": response
-                    })
-
-                del st.session_state.chat_topic
-
-                st.rerun()
-
-            except Exception as e:
-
-                st.error(
-                    f"AI connection failed: {e}"
+                st.link_button(
+                    "▶ Listen on YouTube",
+                    youtube_link
                 )
 
-    # -------------------------------------
-    # TEXT CHAT
-    # -------------------------------------
-
-    user_input = st.chat_input(
-        "How are you feeling today?"
+    st.info(
+        "Music is a personal experience. Choose songs that "
+        "feel comfortable and supportive to you. 🤎"
     )
-
-    if user_input:
-
-        st.session_state.ai_messages.append({
-            "role": "user",
-            "content": user_input
-        })
-
-        with st.chat_message("user"):
-            st.write(user_input)
-
-        with st.chat_message("assistant"):
-
-            with st.spinner("MindCare AI is thinking..."):
-
-                try:
-
-                    response = get_ai_response(
-                        st.session_state.ai_messages
-                    )
-
-                    st.markdown(response)
-
-                    # Voice output
-                    try:
-
-                        speech_audio = generate_speech(
-                            response
-                        )
-
-                        st.audio(
-                            speech_audio,
-                            format="audio/wav"
-                        )
-
-                    except Exception as e:
-
-                        st.warning(
-                            f"Voice output unavailable: {e}"
-                        )
-
-                    # Save assistant response
-                    st.session_state.ai_messages.append({
-                        "role": "assistant",
-                        "content": response
-                    })
-
-                except Exception as e:
-
-                    st.error(
-                        f"AI connection failed: {e}"
-                    )
 
 
 # -----------------------------------------
@@ -865,7 +831,8 @@ elif menu == "Self Care":
 
     st.divider()
 
-    # Personalized recommendations
+    # PERSONALIZED RECOMMENDATIONS
+
     st.subheader(
         "🤖 AI Personalized Self-Care Recommendations"
     )
@@ -933,9 +900,7 @@ elif menu == "Self Care":
                 unsafe_allow_html=True
             )
 
-    # -------------------------------------
     # GUIDED BREATHING
-    # -------------------------------------
 
     st.divider()
 
@@ -1050,9 +1015,7 @@ elif menu == "Self Care":
         "Inhale 4 seconds • Hold 4 seconds • Exhale 6 seconds"
     )
 
-    # -------------------------------------
     # POSITIVE AFFIRMATIONS
-    # -------------------------------------
 
     st.divider()
 
@@ -1097,9 +1060,7 @@ elif menu == "Self Care":
 
         st.rerun()
 
-    # -------------------------------------
     # GRATITUDE JOURNAL
-    # -------------------------------------
 
     st.divider()
 
@@ -1163,9 +1124,7 @@ elif menu == "Self Care":
                 st.write("🌸", entry["I appreciate"])
                 st.write("✨", entry["Made me smile"])
 
-    # -------------------------------------
     # GUIDED MEDITATION
-    # -------------------------------------
 
     st.divider()
 
@@ -1305,7 +1264,8 @@ elif menu == "Analytics":
         "Track your mental wellness progress over time."
     )
 
-    # Assessment history
+    # ASSESSMENT HISTORY
+
     if "assessment_history" not in st.session_state:
         st.session_state.assessment_history = []
 
@@ -1367,7 +1327,8 @@ elif menu == "Analytics":
             "to see your wellness analytics here."
         )
 
-    # Mood tracking overview
+    # MOOD TRACKING OVERVIEW
+
     st.divider()
 
     st.subheader("🌸 Mood Tracking Overview")
@@ -1423,11 +1384,6 @@ elif menu == "Analytics":
 # MY PROFILE PAGE
 # -----------------------------------------
 
-
-# -----------------------------------------
-# MY PROFILE - PERSONAL & HEALTH PROFILE
-# -----------------------------------------
-
 elif menu == "My Profile":
 
     st.title("👤 My Profile")
@@ -1439,12 +1395,12 @@ elif menu == "My Profile":
         "and wellness information here. 🤎"
     )
 
-    # Load saved profile
     profile = get_user_profile(user["id"])
 
     st.divider()
 
     # PERSONAL INFORMATION
+
     st.subheader("🌸 Personal Information")
 
     st.text_input(
@@ -1513,6 +1469,7 @@ elif menu == "My Profile":
         st.divider()
 
         # MEDICAL INFORMATION
+
         st.subheader("❤️ Medical Information")
 
         medications = st.text_area(
@@ -1562,6 +1519,7 @@ elif menu == "My Profile":
         st.divider()
 
         # WELLNESS INFORMATION
+
         st.subheader("🌿 Wellness Information")
 
         wellness_goals = st.text_area(
@@ -1625,6 +1583,7 @@ elif menu == "My Profile":
         "changes to prescribed medication."
     )
 
+
 # -----------------------------------------
 # CUSTOM CSS
 # -----------------------------------------
@@ -1632,18 +1591,27 @@ elif menu == "My Profile":
 st.markdown("""
 <style>
 
+/* Main website background */
 .stApp {
-    background-color: #F5EFE6;
+    background: #F5EFE6 !important;
 }
 
+/* Main content area */
+[data-testid="stAppViewContainer"] {
+    background-color: #F5EFE6 !important;
+}
+
+/* Sidebar */
 [data-testid="stSidebar"] {
-    background-color: #E8D8C8;
+    background-color: #E8D8C8 !important;
 }
 
+/* Headings */
 h1, h2, h3 {
     color: #704B3A !important;
 }
 
+/* Hero section */
 .hero {
     background: linear-gradient(
         120deg,
@@ -1651,7 +1619,6 @@ h1, h2, h3 {
         #E8C2A8,
         #F8E9DC
     );
-
     padding: 35px;
     border-radius: 24px;
     margin-bottom: 25px;
@@ -1659,11 +1626,13 @@ h1, h2, h3 {
     box-shadow: 0 5px 18px rgba(112, 75, 58, 0.10);
 }
 
+/* Images */
 [data-testid="stImage"] img {
     border-radius: 20px;
     box-shadow: 0 5px 15px rgba(112, 75, 58, 0.12);
 }
 
+/* Feature cards */
 .feature-card {
     background-color: #FFFFFF;
     padding: 24px;
@@ -1673,26 +1642,29 @@ h1, h2, h3 {
     margin-bottom: 15px;
 }
 
+/* Buttons */
 .stButton button {
-    background-color: #B96F50;
-    color: white;
+    background-color: #B96F50 !important;
+    color: white !important;
     border-radius: 10px;
     border: none;
     padding: 10px 20px;
 }
 
 .stButton button:hover {
-    background-color: #96543D;
-    color: white;
+    background-color: #96543D !important;
+    color: white !important;
 }
 
+/* Metrics */
 [data-testid="stMetric"] {
-    background-color: #FFFFFF;
+    background-color: #FFFFFF !important;
     padding: 18px;
     border-radius: 14px;
     border: 1px solid #E8D8C8;
 }
 
+/* Input fields */
 .stTextInput input,
 .stTextArea textarea {
     border-radius: 10px;
@@ -1700,6 +1672,3 @@ h1, h2, h3 {
 
 </style>
 """, unsafe_allow_html=True)
-
-
-st.success("Small steps can make a difference! 🤎")

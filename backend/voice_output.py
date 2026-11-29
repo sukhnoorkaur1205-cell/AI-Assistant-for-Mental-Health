@@ -1,32 +1,29 @@
 
 
-
-from gtts import gTTS
+import pyttsx3
 import tempfile
 import os
 
 def generate_speech(text):
 
-    audio_path = None
+    engine = pyttsx3.init()
+
+    engine.setProperty("rate", 165)
+    engine.setProperty("volume", 1.0)
+
+    audio_path = tempfile.mktemp(suffix=".wav")
 
     try:
-        with tempfile.NamedTemporaryFile(
-            suffix=".mp3", delete=False
-        ) as audio_file:
-            audio_path = audio_file.name
+        engine.save_to_file(text, audio_path)
+        engine.runAndWait()
+        engine.stop()
 
-        tts = gTTS(text=text, lang="en")
-        tts.save(audio_path)
-
-        with open(audio_path, "rb") as file:
-            audio_bytes = file.read()
+        with open(audio_path, "rb") as audio_file:
+            audio_bytes = audio_file.read()
 
         return audio_bytes
 
-    except Exception as e:
-        print("Speech generation error:", e)
-        return None
-
     finally:
-        if audio_path and os.path.exists(audio_path):
+        if os.path.exists(audio_path):
             os.remove(audio_path)
+

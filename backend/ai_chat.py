@@ -47,30 +47,31 @@ def get_ai_response(chat_history, emotion_result=None):
             }]
         })
 
-    for message in chat_history[-8:]:
+    for message in chat_history[-6:]:
         role = "model" if message["role"] == "assistant" else "user"
 
         messages.append({
             "role": role,
             "parts": [{"text": message["content"]}]
         })
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=messages,
+            config={
+                "system_instruction": SYSTEM_PROMPT,
+                "max_output_tokens": 150,
+                "temperature": 0.5
+            }
+        )
 
-    for attempt in range(3):
-        try:
-            response = client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=messages,
-                config={
-                    "system_instruction": SYSTEM_PROMPT,
-                    "max_output_tokens": 250,
-                    "temperature": 0.7
-                }
-            )
+        return response.text
 
-            return response.text
+    except Exception as error:
+        print("Gemini Error:", error)
 
-        except Exception as e:
-            if "503" in str(e) and attempt < 2:
-                time.sleep(2)
-            else:
-                raise
+        if "503" in str(error) or "UNAVAILABLE" in str(error):
+            return "Gemini is busy right now. Please try again shortly. 🤎"
+
+        return "I'm having trouble connecting. Please try again shortly. 🤎"
+       
