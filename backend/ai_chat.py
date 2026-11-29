@@ -52,7 +52,7 @@ def get_ai_response(chat_history, emotion_result=None):
         })
 
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+       model="gemini-3.8-flash",
         contents=messages,
         config={
             "system_instruction": SYSTEM_PROMPT
