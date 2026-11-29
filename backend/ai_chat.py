@@ -1,7 +1,6 @@
 
-import ollama
-
-MODEL_NAME = "llama3.2:3b"
+from google import genai
+import streamlit as st
 
 SYSTEM_PROMPT = """
 You are MindCare AI, a friendly mental wellness companion.
@@ -24,11 +23,13 @@ Safety:
 
 Keep responses friendly, supportive and concise.
 """
+
 def get_ai_response(chat_history, emotion_result=None):
 
-    messages = [
-        {"role": "system", "content": SYSTEM_PROMPT}
-    ]
+    api_key = st.secrets["GEMINI_API_KEY"]
+    client = genai.Client(api_key=api_key)
+
+    messages = []
 
     if emotion_result:
         emotion_instruction = (
@@ -36,20 +37,26 @@ def get_ai_response(chat_history, emotion_result=None):
             f"{emotion_result['primary_emotion']}. "
             f"Intensity: {emotion_result['intensity']}. "
             "Treat this as a tentative signal, not a diagnosis. "
-            "Respond with empathy and do not assume the emotion is certain."
+            "Respond with empathy."
         )
-
         messages.append({
-            "role": "system",
-            "content": emotion_instruction
+            "role": "user",
+            "parts": [{"text": emotion_instruction}]
         })
 
-    messages.extend(chat_history)
+    for message in chat_history:
+        role = "model" if message["role"] == "assistant" else "user"
+        messages.append({
+            "role": role,
+            "parts": [{"text": message["content"]}]
+        })
 
-    response = ollama.chat(
-        model=MODEL_NAME,
-        messages=messages
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=messages,
+        config={
+            "system_instruction": SYSTEM_PROMPT
+        }
     )
 
-    return response["message"]["content"]
-    
+    return response.text
